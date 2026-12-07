@@ -24,7 +24,7 @@
 }
 
 .kanan-lead-form .kanan-field,
-.kanan-lead-form > div:not(.kanan-form-error) {
+.kanan-lead-form > div:not(.kanan-form-error):not(.kanan-form-status) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -98,8 +98,43 @@
 
 .kanan-lead-form .kanan-submit-btn:disabled,
 .kanan-lead-form button[type='submit']:disabled {
-  opacity: 0.65;
+  opacity: 0.72;
   cursor: not-allowed;
+}
+
+@keyframes kanan-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.kanan-lead-form .kanan-submit-btn--loading::before,
+.kanan-lead-form button[type='submit'].kanan-submit-btn--loading::before {
+  content: '';
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.5rem;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: kanan-btn-spin 0.75s linear infinite;
+}
+
+.kanan-lead-form .kanan-form-status {
+  display: none;
+  font-size: 0.875rem;
+  color: #1e40af;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.5rem;
+}
+
+.kanan-lead-form .kanan-form-status.show {
+  display: block;
 }
 
 .kanan-lead-form .kanan-form-error {

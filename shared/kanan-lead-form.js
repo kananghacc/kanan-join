@@ -7,6 +7,28 @@
     return url;
   }
 
+  function preconnectSubmitOrigin() {
+    if (!document.head || document.head.querySelector('link[data-kanan-preconnect="1"]')) {
+      return;
+    }
+    var url = resolveSubmitUrl();
+    var match = url.match(/^(https?:\/\/[^/?#]+)/i);
+    if (!match) return;
+    var origin = match[1];
+    var dns = document.createElement('link');
+    dns.rel = 'dns-prefetch';
+    dns.href = origin;
+    dns.setAttribute('data-kanan-preconnect', '1');
+    document.head.appendChild(dns);
+
+    var preconnect = document.createElement('link');
+    preconnect.rel = 'preconnect';
+    preconnect.href = origin;
+    preconnect.crossOrigin = 'anonymous';
+    preconnect.setAttribute('data-kanan-preconnect', '1');
+    document.head.appendChild(preconnect);
+  }
+
   function getFieldWrapper(form, fieldName) {
     var input = form.querySelector('[name="' + fieldName + '"]');
     if (!input) return null;
@@ -54,6 +76,30 @@
     }
   }
 
+  function setFormStatus(form, message) {
+    var statusEl = form.querySelector('.kanan-form-status');
+    if (!statusEl) {
+      if (!message) return;
+      statusEl = document.createElement('p');
+      statusEl.className = 'kanan-form-status';
+      statusEl.setAttribute('role', 'status');
+      statusEl.setAttribute('aria-live', 'polite');
+      var errorEl = form.querySelector('.kanan-form-error');
+      if (errorEl && errorEl.parentNode) {
+        errorEl.parentNode.insertBefore(statusEl, errorEl);
+      } else {
+        form.appendChild(statusEl);
+      }
+    }
+    if (message) {
+      statusEl.textContent = message;
+      statusEl.classList.add('show');
+    } else {
+      statusEl.textContent = '';
+      statusEl.classList.remove('show');
+    }
+  }
+
   function clearFieldErrors(form) {
     form.querySelectorAll('.kanan-field-error').forEach(function (el) {
       el.textContent = '';
@@ -66,6 +112,7 @@
       if (form.contains(el)) el.removeAttribute('aria-invalid');
     });
     setFormError(form, '');
+    setFormStatus(form, '');
   }
 
   var SUBMISSION_SESSION_KEY = 'kanan_recent_lead_submit';
@@ -100,13 +147,18 @@
     } catch (_) {}
   }
 
-  function lockAllFormsOnPage(buttonText) {
+  function lockAllFormsOnPage(buttonText, isLoading) {
     document.querySelectorAll('[data-kanan-lead-form]').forEach(function (f) {
       f.dataset.kananSubmitting = '1';
       var btn = f.querySelector('button[type="submit"]');
       if (btn) {
         btn.disabled = true;
         btn.style.pointerEvents = 'none';
+        if (isLoading) {
+          btn.classList.add('kanan-submit-btn--loading');
+        } else {
+          btn.classList.remove('kanan-submit-btn--loading');
+        }
         if (!btn.dataset.originalText) {
           btn.dataset.originalText = btn.textContent;
         }
@@ -120,10 +172,12 @@
   function unlockAllFormsOnPage() {
     document.querySelectorAll('[data-kanan-lead-form]').forEach(function (f) {
       delete f.dataset.kananSubmitting;
+      setFormStatus(f, '');
       var btn = f.querySelector('button[type="submit"]');
       if (btn) {
         btn.disabled = false;
         btn.style.pointerEvents = '';
+        btn.classList.remove('kanan-submit-btn--loading');
         if (btn.dataset.originalText) {
           btn.textContent = btn.dataset.originalText;
         }
@@ -133,10 +187,12 @@
 
   function restoreSubmitButton(form) {
     delete form.dataset.kananSubmitting;
+    setFormStatus(form, '');
     var submitBtn = form.querySelector('button[type="submit"]');
     if (!submitBtn) return;
     submitBtn.disabled = false;
     submitBtn.style.pointerEvents = '';
+    submitBtn.classList.remove('kanan-submit-btn--loading');
     if (submitBtn.dataset.originalText) {
       submitBtn.textContent = submitBtn.dataset.originalText;
     }
@@ -228,7 +284,7 @@
     // If the visitor already submitted with this exact mobile/email within 10 minutes:
     var recent = getRecentSubmission();
     if (recent && (recent.mobile === mobile_number || recent.email === email)) {
-      lockAllFormsOnPage('Redirecting...');
+      lockAllFormsOnPage('Redirecting...', true);
       if (thankYou || recent.thankYou) {
         window.location.href = thankYou || recent.thankYou;
         return;
@@ -236,7 +292,7 @@
     }
 
     // Immediately lock ALL forms on the page to prevent concurrent hero/modal submissions
-    lockAllFormsOnPage('Submitting...');
+    lockAllFormsOnPage('Submitting...', true);
 
     var payload = {
       name: name,
@@ -250,12 +306,28 @@
       payload.utm_source_url = String(landingSlug).trim();
     }
 
+    var slowTimer = setTimeout(function () {
+      setFormStatus(form, 'Saving your details — please wait a moment...');
+    }, 3000);
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timeoutTimer = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, 18000)
+      : null;
+
     try {
-      var response = await fetch(resolveSubmitUrl(), {
+      var fetchOptions = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      };
+      if (controller) {
+        fetchOptions.signal = controller.signal;
+      }
+
+      var response = await fetch(resolveSubmitUrl(), fetchOptions);
 
       var result = null;
       try {
@@ -272,7 +344,8 @@
       recordSubmission(mobile_number, email, thankYou);
 
       // Keep all submit buttons locked with Redirecting state
-      lockAllFormsOnPage('Redirecting...');
+      setFormStatus(form, '');
+      lockAllFormsOnPage('Redirecting...', true);
 
       // Clear input values
       document.querySelectorAll('[data-kanan-lead-form]').forEach(function (f) {
@@ -284,8 +357,15 @@
         window.location.href = thankYou;
       }
     } catch (err) {
-      setFormError(form, err.message || 'Something went wrong. Please try again.');
+      var message =
+        err && err.name === 'AbortError'
+          ? 'Request timed out. Please check your connection and try again.'
+          : (err && err.message) || 'Something went wrong. Please try again.';
+      setFormError(form, message);
       unlockAllFormsOnPage();
+    } finally {
+      clearTimeout(slowTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
     }
   }
 
@@ -299,6 +379,7 @@
   }
 
   function initKananLeadForms() {
+    preconnectSubmitOrigin();
     document.querySelectorAll('[data-kanan-lead-form]').forEach(function (form) {
       if (form.dataset.kananBound === '1') return;
       form.dataset.kananBound = '1';

@@ -887,20 +887,20 @@
         function openConsultationForm(selectedPackage = '') {
             // Check if mobile (screen width < 768px)
             if (window.innerWidth < 768) {
-                // Scroll to mobile form section
-                const mobileFormSection = document.getElementById('mobile-form-section');
+                // Scroll to visible hero form section
+                const mobileFormSection = document.getElementById('hero-form-section');
                 if (mobileFormSection) {
                     mobileFormSection.scrollIntoView({
                         behavior: 'smooth',
                         block: 'start'
                     });
+                    return;
                 }
-            } else {
-                // Desktop: show modal
-                const modal = document.getElementById('consultation-modal');
-                modal.classList.add('show');
-                document.body.style.overflow = 'hidden';
             }
+            // Desktop (or fallback): show modal
+            const modal = document.getElementById('consultation-modal');
+            modal.classList.add('show');
+            document.body.style.overflow = 'hidden';
         }
 
         function closeConsultationForm() {
