@@ -4,7 +4,7 @@
  * Crisp: client.crisp.chat + #crisp-chatbox
  */
 (function () {
-  var ALLOWED_PREFIXES = ['/study-french-learning', '/ielts-online-training'];
+  var ALLOWED_PREFIXES = ['/study-french-learning'];
 
   function normalizePath(pathname) {
     var p = String(pathname || '/').split('?')[0].split('#')[0];
