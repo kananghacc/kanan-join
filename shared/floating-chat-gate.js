@@ -26,10 +26,6 @@
   }
 
   if (isAllowed(window.location.pathname)) {
-    var attrScript = document.createElement('script');
-    attrScript.src = '/shared/chat-lead-attribution.js';
-    attrScript.async = false;
-    (document.head || document.documentElement).appendChild(attrScript);
     return;
   }
 

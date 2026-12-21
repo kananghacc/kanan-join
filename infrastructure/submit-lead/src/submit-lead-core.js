@@ -85,9 +85,7 @@ const UTM_CONFIG_KEYS = [
   'utm_category',
   'utm_campaign',
   'utm_medium',
-  'lead_channel',
   'lead_source',
-  'lead_sub_source',
   'utm_source_url',
 ];
 
@@ -122,7 +120,7 @@ function normalizeLandingConfig(parsed) {
     ) {
       continue;
     }
-    /** @type {{ organisation_id: string, branch_id: string, owner_id: string, utm_source?: string, utm_category?: string, utm_campaign?: string, utm_medium?: string, lead_channel?: string, lead_source?: string, lead_sub_source?: string, utm_source_url?: string }} */
+    /** @type {{ organisation_id: string, branch_id: string, owner_id: string, utm_source?: string, utm_category?: string, utm_campaign?: string, utm_medium?: string, lead_source?: string, utm_source_url?: string }} */
     const entry = { organisation_id, branch_id, owner_id };
     for (const utmKey of UTM_CONFIG_KEYS) {
       const utmVal = String(value[utmKey] || '').trim();
@@ -310,9 +308,7 @@ async function createLead(data) {
     utm_category: landingUtm.utm_category,
     utm_campaign: landingUtm.utm_campaign,
     utm_medium: landingUtm.utm_medium,
-    lead_channel: landingUtm.lead_channel,
     lead_source: landingUtm.lead_source,
-    lead_sub_source: landingUtm.lead_sub_source,
     utm_source_url: landingUtm.utm_source_url || resolvedSlug,
   };
 
